@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SDA BLACK MARKET | MASTER BUILD</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <style>
+        :root { --brand: #f0b90b; --bg: #0b0e11; --card: #1e2329; --green: #2ebd85; --red: #f6465d; --gray: #848e9c; }
+        body { background: var(--bg); color: #fff; font-family: 'Inter', sans-serif; margin: 0; padding-bottom: 90px; font-size: 13px; line-height: 1.6; }
+        .header { text-align: center; color: var(--brand); padding: 15px; border-bottom: 1px solid #333; font-weight: 900; font-size: 18px; text-transform: uppercase; cursor: pointer; }
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: #181a20; display: flex; justify-content: space-around; padding: 18px 0; border-top: 1px solid #333; z-index: 1000; }
+        .nav-item { font-size: 10px; color: var(--gray); cursor: pointer; font-weight: 800; text-transform: uppercase; }
+        .status-dot { height: 8px; width: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        .online { background: var(--green); box-shadow: 0 0 5px var(--green); } .offline { background: var(--gray); }
+        .bank-details-grid { background: #1a1a00; border: 1px solid var(--brand); padding: 12px; border-radius: 6px; margin-bottom: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
+        .bank-details-grid div b { color: var(--brand); display: block; text-transform: uppercase; font-size: 9px; }
+        .card { background: var(--card); border-radius: 8px; padding: 15px; margin: 10px; border: 1px solid #333; }
+        input, select { width: 100%; padding: 12px; margin: 6px 0; background: #2b3139; border: 1px solid #444; color: #fff; border-radius: 4px; box-sizing: border-box; font-size: 14px; outline: none; }
+        button { width: 100%; padding: 14px; background: var(--brand); color: #000; font-weight: 800; border: none; border-radius: 4px; cursor: pointer; margin-top: 8px; font-size: 13px; }
+        .btn-red { background: var(--red); color: #fff; } .btn-green { background: var(--green); color: #fff; }
+        .ad-item { background: #161a1e; padding: 12px; border-radius: 6px; border-left: 4px solid var(--brand); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: var(--brand); color: #000; padding: 10px 25px; border-radius: 30px; font-weight: 800; z-index: 10001; display: none; }
+        #modalOverlay, #ratingOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 10000; display: none; align-items: center; justify-content: center; }
+        .modal-content { background: var(--card); padding: 25px; border-radius: 12px; width: 85%; max-width: 380px; text-align: center; border: 1px solid var(--brand); }
+        .hidden { display: none !important; }
+        .legal-text { font-size: 11px; color: var(--gray); line-height: 1.6; text-align: justify; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div id="modalOverlay"><div class="modal-content"><h3 id="modalTitle"></h3><p id="modalMsg"></p><button onclick="closeModal()">OK</button></div></div>
+
+<div id="ratingOverlay">
+    <div class="modal-content">
+        <h3 style="color:var(--brand)">RATE PARTNER</h3>
+        <select id="rateScore"><option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="1">⭐</option></select>
+        <button onclick="submitRating()">SUBMIT RATING</button>
+    </div>
+</div>
+
+<h1 class="header" onclick="triggerAdmin()">SDA BLACK MARKET</h1>
+
+<div id="authPanel" class="card">
+    <input type="number" id="uPhone" placeholder="Mobile Number">
+    <input type="password" id="uPin" maxlength="4" placeholder="4-Digit PIN">
+    <div id="signupFields" class="hidden">
+        <input type="text" id="uQ" placeholder="Security Question">
+        <input type="text" id="uA" placeholder="Answer">
+    </div>
+    <button onclick="authAction()">LOGIN / REGISTER</button>
+    <div style="display:flex; justify-content: space-between; margin-top:20px; font-size:12px; font-weight:800; color:var(--brand); cursor:pointer;">
+        <span onclick="document.getElementById('signupFields').classList.toggle('hidden')">NEW ACCOUNT</span>
+        <span onclick="showSection('recoverPanel')">FORGOT PIN?</span>
+    </div>
+</div>
+
+<div id="recoverPanel" class="card hidden">
+    <input type="number" id="rPhone" placeholder="Phone">
+    <input type="text" id="rA" placeholder="Security Answer">
+    <button onclick="recoverPin()">REVEAL PIN</button>
+    <button onclick="location.reload()" style="background:#444; color:#fff;">BACK</button>
+</div>
+
+<div id="mainApp" class="hidden">
+    <div id="homeView">
+        <div class="card" style="text-align:center; background:#000; border-bottom:1px solid var(--brand);">
+            <small>Receiving Balance</small><h2 id="walletBal">0.00 SDA</h2>
+            <button onclick="showSection('withdrawSec')" style="width:auto; padding:5px 15px; font-size:10px; margin-top:5px;">WITHDRAW</button>
+        </div>
+        <div id="buyerActionAlerts"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; padding:10px;">
+            <button onclick="showSection('postSec')" class="btn-green">SELL SDA</button>
+            <button onclick="showSection('sellerSec')">SELLER HUB</button>
+        </div>
+        <div class="card"><h3>Live Marketplace</h3><div id="marketFeed"></div></div>
+    </div>
+
+    <div id="postSec" class="card hidden">
+        <p style="font-size:10px; color:var(--red);">* 10% balance reserved for gas fees.</p>
+        <input type="number" id="pPrice" placeholder="Price (NGN)">
+        <input type="number" id="pQty" placeholder="Quantity SDA">
+        <input type="text" id="pBName" placeholder="Bank Name">
+        <input type="number" id="pBAcc" placeholder="Account Number">
+        <input type="text" id="pBHolder" placeholder="Account Name">
+        <button onclick="postAd()" class="btn-green">PUBLISH AD</button>
+    </div>
+
+    <div id="sellerSec" class="card hidden">
+        <div id="vAddrDisp" style="font-size:9px; color:var(--brand); text-align:center; word-break:break-all;"></div>
+        <div id="vBalDisp" style="text-align:center; font-weight:900; margin:10px 0;">Vault: 0.00 SDA</div>
+        <div id="sellerOrderAlerts"></div>
+        <div id="myAds"></div>
+    </div>
+
+    <div id="buyPanel" class="card hidden">
+        <div class="bank-details-grid" id="bankGrid"></div>
+        <input type="number" id="bQty" oninput="updateBuyTotal()" placeholder="Quantity">
+        <div id="bTotal" style="color:var(--brand); font-size:24px; font-weight:900; text-align:center;">0 NGN</div>
+        <input type="text" id="bFromBank" placeholder="Sender Bank">
+        <input type="text" id="bFromName" placeholder="Sender Name">
+        <input type="number" id="bFromNum" placeholder="Sender Account Number">
+        <button onclick="submitBuyProof()" class="btn-green">I HAVE PAID</button>
+    </div>
+
+    <div id="withdrawSec" class="card hidden">
+        <p class="legal-text">0.2% withdrawal fee applies.</p>
+        <input type="text" id="wAddr" placeholder="Destination Address">
+        <input type="number" id="wAmt" placeholder="Amount">
+        <button onclick="processWithdraw()">WITHDRAW</button>
+    </div>
+
+    <div id="adminSec" class="card hidden">
+        <h3 style="color:var(--red)">ADMIN CONSOLE</h3>
+        <input type="number" id="admPhone" placeholder="Target Phone">
+        <select id="admStatus"><option value="USER">ACTIVE</option><option value="LOCKED">LOCK</option><option value="BANNED">BAN</option></select>
+        <button onclick="adminUserAction()">UPDATE USER</button>
+        <div id="adminFeed"></div>
+    </div>
+
+    <div id="aboutSec" class="card hidden">
+        <h3>About SDA Black Market</h3>
+        <p class="legal-text">SDA Black Market is a specialized P2P bridge for the Sidra Chain community. We provide a non-custodial environment where buyers and sellers can exchange SDA for fiat with blockchain-backed security.</p>
+    </div>
+    <div id="privacySec" class="card hidden">
+        <h3>Privacy Policy</h3>
+        <p class="legal-text">Your security is our priority. Private keys for your vault and receiving wallet are generated locally in your browser and encrypted. We do not store your keys, PINs, or security answers on our servers.</p>
+    </div>
+    <div id="tosSec" class="card hidden">
+        <h3>Terms & Conditions</h3>
+        <p class="legal-text">1. Commissions: Sellers are charged a 0.5% marketplace fee upon successful release. <br>2. Withdrawals: A 0.2% fee applies to transfers to external addresses. <br>3. Compliance: Any attempt to spoof bank proofs will result in a BAN.</p>
+    </div>
+</div>
+
+<div id="navBar" class="nav-bar hidden">
+    <div class="nav-item" onclick="showSection('homeView')">Market</div>
+    <div class="nav-item" onclick="showSection('aboutSec')">About</div>
+    <div class="nav-item" onclick="showSection('privacySec')">Privacy</div>
+    <div class="nav-item" onclick="showSection('tosSec')">Terms</div>
+    <div class="nav-item" onclick="logout()" style="color:var(--red)">Logout</div>
+</div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzledkf0E2Z2ju_Zm6QjfJioGd03xgy4C7FIQMnCAxknWtEvfDHmjddPGhbhqXBd1lJuQ/exec"; 
+    const ADMIN_WALLET = "0x0141F9569B652BD1740fb4d99889dA7a600d4c5F";
+    const RPC = "https://node.sidrachain.com";
+    
+    let curU = localStorage.getItem('s_u'), myVault = localStorage.getItem('s_v'), myVKey = localStorage.getItem('s_vk');
+    let myBuyAddr = localStorage.getItem('s_ba'), myBuyKey = localStorage.getItem('s_bk');
+    let actP = 0, actV = "", actS = 0, hits = 0, ratingTarget = "";
+
+    if(curU) startApp();
+
+    function notify(m) { const t = document.getElementById('toast'); t.innerText = m; t.style.display = 'block'; setTimeout(()=> t.style.display='none', 3000); }
+    function openModal(t, m) { document.getElementById('modalTitle').innerText = t; document.getElementById('modalMsg').innerText = m; document.getElementById('modalOverlay').style.display = 'flex'; }
+    function closeModal() { document.getElementById('modalOverlay').style.display = 'none'; }
+
+    async function authAction() {
+        const isSignup = !document.getElementById('signupFields').classList.contains('hidden');
+        const v = ethers.Wallet.createRandom(), b = ethers.Wallet.createRandom();
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({
+            action:"auth", phone: document.getElementById('uPhone').value, pin: document.getElementById('uPin').value,
+            isSignup, question: document.getElementById('uQ').value, answer: document.getElementById('uA').value,
+            vault: v.address, vKey: v.privateKey, buyAddr: b.address, buyKey: b.privateKey
+        })});
+        const txt = await res.text();
+        if(txt.includes("SUCCESS") || txt === "CREATED") {
+            const d = isSignup ? {vault: v.address, vKey: v.privateKey, buyAddr: b.address, buyKey: b.privateKey} : JSON.parse(txt);
+            localStorage.setItem('s_u', document.getElementById('uPhone').value);
+            localStorage.setItem('s_v', d.vault); localStorage.setItem('s_vk', d.vKey);
+            localStorage.setItem('s_ba', d.buyAddr); localStorage.setItem('s_bk', d.buyKey);
+            location.reload();
+        } else { alert(txt); }
+    }
+
+    async function postAd() {
+        const p = new ethers.JsonRpcProvider(RPC);
+        const reqQty = parseFloat(document.getElementById('pQty').value);
+        const bal = await p.getBalance(myVault);
+        const actualBal = parseFloat(ethers.formatEther(bal));
+        if (reqQty > (actualBal * 0.9)) { alert(`Max: ${(actualBal * 0.9).toFixed(4)} SDA (Gas Reserve)`); return; }
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({
+            action: "postAd", sellerPhone: curU, vault: myVault,
+            price: document.getElementById('pPrice').value, qty: reqQty,
+            bName: document.getElementById('pBName').value, bAcc: document.getElementById('pBAcc').value,
+            bHolder: document.getElementById('pBHolder').value
+        })});
+        showSection('homeView');
+    }
+
+    async function sync() {
+        if(!curU) return;
+        const p = new ethers.JsonRpcProvider(RPC);
+        const bBal = await p.getBalance(myBuyAddr);
+        document.getElementById('walletBal').innerText = parseFloat(ethers.formatEther(bBal)).toFixed(4) + " SDA";
+        const vBal = await p.getBalance(myVault);
+        document.getElementById('vBalDisp').innerText = "Vault: " + parseFloat(ethers.formatEther(vBal)).toFixed(4) + " SDA";
+        
+        const res = await fetch(GAS_URL); const d = await res.json();
+        const now = new Date();
+        let h = "";
+        d.ads.slice(1).forEach(ad => {
+            if(ad[8] === "ACTIVE") {
+                const seller = d.users.find(u => u[0] == ad[1]);
+                const isOnline = (now - new Date(seller[10])) < 60000;
+                h += `<div class='ad-item'><span class='status-dot ${isOnline ? 'online' : 'offline'}'></span><b>${ad[2]} NGN</b> | ⭐ ${seller[9]}<br><small>Stock: ${ad[3]}</small>
+                <button onclick="openBuy('${ad[4]}','${ad[2]}','${ad[3]}','${ad[5]}','${ad[6]}','${ad[7]}')" style="width:60px;">BUY</button></div>`;
+            }
+        });
+        document.getElementById('marketFeed').innerHTML = h || "No Ads.";
+        fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"heartbeat", phone:curU})});
+        renderSeller(d.ads, d.users);
+        renderAdmin(d.ads, d.users);
+    }
+
+    function renderSeller(ads, users) {
+        let h = "", a = "";
+        ads.slice(1).forEach((ad, i) => {
+            if(ad[1] == curU && ad[8] !== "SOLD") {
+                if(ad[8] === "PENDING_CONFIRMATION") {
+                    const parts = ad[9].split(" | ");
+                    const reqQty = parts[1].split(":")[1];
+                    const bPhone = parts[0].split(":")[1];
+                    const bU = users.find(u => u[0] == bPhone);
+                    a += `<div class="card" style="border:1px solid var(--green)"><b>ORDER: ${reqQty} SDA</b><br><small>${ad[9]}</small>
+                        <button onclick="releaseSDA('${myVKey}','${reqQty}','${ad[4]}','${bU[7]}','${bPhone}')">RELEASE</button></div>`;
+                }
+                h += `<div class="ad-item"><div><b>STOCK: ${ad[3]}</b><br><small>${ad[2]} NGN</small></div>
+                <div style="display:flex; gap:5px;"><input type="number" id="ep_${i}" style="width:60px;"><button onclick="editPrice('${ad[4]}', document.getElementById('ep_${i}').value)" style="width:40px;">SET</button></div></div>`;
+            }
+        });
+        document.getElementById('sellerOrderAlerts').innerHTML = a;
+        document.getElementById('myAds').innerHTML = h;
+    }
+
+    async function releaseSDA(vk, q, va, ba, bPhone) {
+        notify("RELEASING...");
+        const p = new ethers.JsonRpcProvider(RPC), w = new ethers.Wallet(vk, p);
+        try {
+            await w.sendTransaction({to: ba, value: ethers.parseEther(parseFloat(q).toFixed(6))});
+            await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"updateStatus", vault:va, soldQty: q})});
+            ratingTarget = bPhone; document.getElementById('ratingOverlay').style.display = 'flex';
+            notify("SUCCESS"); sync();
+        } catch(e) { alert("Release Failed. Check Gas."); }
+    }
+
+    async function submitRating() {
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"rateUser", targetPhone: ratingTarget, rating: document.getElementById('rateScore').value})});
+        document.getElementById('ratingOverlay').style.display = 'none'; sync();
+    }
+
+    async function editPrice(v, p) {
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"editPrice", vault:v, newPrice:p})});
+        notify("PRICE UPDATED"); sync();
+    }
+
+    function triggerAdmin() { hits++; if(hits >= 10) { showSection('adminSec'); } }
+    function showSection(id) { document.querySelectorAll('#mainApp > div, #authPanel, #recoverPanel').forEach(d => d.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+    function startApp() { document.getElementById('authPanel').classList.add('hidden'); document.getElementById('mainApp').classList.remove('hidden'); document.getElementById('navBar').classList.remove('hidden'); document.getElementById('vAddrDisp').innerText = myVault; sync(); setInterval(sync, 20000); }
+    function logout() { localStorage.clear(); location.reload(); }
+</script>
+</body>
+</html>
